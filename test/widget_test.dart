@@ -125,6 +125,95 @@ void main() {
     expect(find.text('No se encontró esta tarea.'), findsOneWidget);
   });
 
+  testWidgets('validates required fields and returns a dated task draft', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(createTestApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+
+    expect(appRouter.state.uri.path, '/new');
+    expect(find.text('Elegir fecha opcional'), findsOneWidget);
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe un título.'), findsOneWidget);
+    expect(find.text('Escribe una descripción.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'AB');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Preparar examen');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Usa al menos 3 caracteres.'), findsOneWidget);
+    expect(find.text('Escribe una descripción.'), findsNothing);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Repasar Dart');
+    await tester.tap(find.text('Media'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alta').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Elegir fecha opcional'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Fecha límite:'), findsOneWidget);
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(appRouter.state.uri.path, '/');
+    expect(find.text('Formulario válido: Repasar Dart'), findsOneWidget);
+  });
+
+  testWidgets('cancelling the form returns without a confirmation message', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(createTestApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+    expect(appRouter.state.uri.path, '/new');
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    expect(appRouter.state.uri.path, '/');
+    expect(find.textContaining('Formulario válido:'), findsNothing);
+    await tester.tap(find.text('Diseñar la pantalla de tareas'));
+    await tester.pumpAndSettle();
+    expect(appRouter.state.uri.path, '/task/2');
+  });
+
+  testWidgets('saves a valid draft without an optional date', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(createTestApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Leer Flutter');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Revisar la documentación',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(appRouter.state.uri.path, '/');
+    expect(find.text('Formulario válido: Leer Flutter'), findsOneWidget);
+  });
+
   testWidgets('shows loading, empty response, and refreshes successfully', (
     tester,
   ) async {

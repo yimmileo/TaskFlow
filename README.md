@@ -114,3 +114,12 @@ Para comprobar los estados manualmente:
 
 Las pruebas de widgets reproducen las respuestas pendientes, vacías y fallidas
 con un repositorio controlado; así no dependen de la conexión a internet.
+
+### Formulario de nueva tarea
+
+La ruta `/new` abre un formulario temporal que valida título (mínimo tres
+caracteres), descripción y prioridad antes de devolver un borrador a la lista.
+La fecha límite es opcional y se puede seleccionar o quitar. **Guardar** solo
+devuelve el borrador y muestra una confirmación local; todavía no crea una
+tarea en el servidor. **Cancelar** vuelve al listado sin confirmación. El envío
+por `POST` se incorporará en una sesión posterior.
