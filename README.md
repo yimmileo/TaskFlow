@@ -91,9 +91,13 @@ convierte a sus tipos Dart, usando `completed` como `isCompleted`. Esta API no
 incluye `description` ni `priority`, así que la app muestra los valores de
 ejemplo **“Sin descripción (API)”** y **“Sin prioridad (API)”**.
 
-Completar o reabrir una tarea solo cambia la copia en memoria de TaskFlow:
-JSONPlaceholder no persiste esta modificación. Las operaciones de crear,
-editar y eliminar quedan para una API posterior.
+Completar o reabrir una tarea solo cambia la copia en memoria de TaskFlow.
+Crear, editar y eliminar usan `POST /todos`, `PATCH /todos/:id` y
+`DELETE /todos/:id`; JSONPlaceholder responde a las escrituras, pero no las
+persiste. Los cambios se reflejan en la sesión actual hasta volver a consultar
+la API o reiniciar la aplicación. Como sus respuestas simuladas de `POST`
+pueden repetir el id `201`, el repositorio local asigna un id único a cada
+creación durante la sesión.
 
 ### Estados de carga de la lista
 
@@ -117,9 +121,21 @@ con un repositorio controlado; así no dependen de la conexión a internet.
 
 ### Formulario de nueva tarea
 
-La ruta `/new` abre un formulario temporal que valida título (mínimo tres
-caracteres), descripción y prioridad antes de devolver un borrador a la lista.
-La fecha límite es opcional y se puede seleccionar o quitar. **Guardar** solo
-devuelve el borrador y muestra una confirmación local; todavía no crea una
-tarea en el servidor. **Cancelar** vuelve al listado sin confirmación. El envío
-por `POST` se incorporará en una sesión posterior.
+La ruta `/new` abre un formulario que valida título (mínimo tres caracteres),
+descripción y prioridad antes de crear la tarea. La fecha límite es opcional;
+JSONPlaceholder no tiene un campo para enviarla. **Guardar** envía el título con
+`POST` y conserva descripción y prioridad en el estado local. **Cancelar**
+vuelve al listado sin crear nada.
+
+### Operaciones CRUD simuladas
+
+- **Crear:** `POST /todos` desde el formulario. La lista se actualiza solo tras
+  una respuesta exitosa.
+- **Leer:** `GET /todos?userId=2`, documentado arriba.
+- **Actualizar:** `PATCH /todos/:id` cambia el título desde el detalle.
+- **Eliminar:** `DELETE /todos/:id` requiere confirmar en un diálogo.
+
+Los mensajes de éxito aparecen únicamente cuando la operación HTTP termina
+bien; los errores muestran un aviso y no alteran la lista. JSONPlaceholder
+simula las escrituras: la tarea creada, editada o eliminada no cambia en el
+servidor y puede reaparecer al actualizar o reiniciar la app.

@@ -11,6 +11,7 @@ import 'package:taskflow/features/tasks/presentation/tasks_view_model.dart';
 
 class _PendingTaskRepository implements TaskRepository {
   final List<Completer<List<Task>>> requests = [];
+  Object? createError;
 
   @override
   Future<List<Task>> getTasks() {
@@ -21,6 +22,29 @@ class _PendingTaskRepository implements TaskRepository {
 
   @override
   void save(Task task) {}
+
+  @override
+  Future<Task> createTask(
+    String title,
+    String description,
+    String priority,
+  ) async {
+    if (createError != null) throw createError!;
+    return Task(
+      id: 100,
+      title: title,
+      description: description,
+      priority: priority,
+      isCompleted: false,
+      userId: 2,
+    );
+  }
+
+  @override
+  Future<void> updateTask(Task task) async {}
+
+  @override
+  Future<void> deleteTask(int id) async {}
 }
 
 Widget createTestApp({TaskRepository? repository}) {
@@ -168,7 +192,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(appRouter.state.uri.path, '/');
-    expect(find.text('Formulario válido: Repasar Dart'), findsOneWidget);
+    expect(find.text('Tarea creada'), findsOneWidget);
+    expect(find.text('Repasar Dart'), findsOneWidget);
   });
 
   testWidgets('cancelling the form returns without a confirmation message', (
@@ -193,6 +218,67 @@ void main() {
     expect(appRouter.state.uri.path, '/task/2');
   });
 
+  testWidgets('a failed create shows an error instead of success', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _PendingTaskRepository()
+      ..createError = StateError('server unavailable');
+
+    await tester.pumpWidget(createTestApp(repository: repository));
+    await tester.pump();
+    repository.requests[0].complete([]);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nueva tarea');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Descripción');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo crear la tarea'), findsOneWidget);
+    expect(find.text('Tarea creada'), findsNothing);
+  });
+
+  testWidgets('edits a title and deletes only after confirmation', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(createTestApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Diseñar la pantalla de tareas'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Editar título'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Planificar la semana');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Planificar la semana'), findsOneWidget);
+    expect(find.text('Tarea actualizada'), findsOneWidget);
+
+    await tester.tap(find.text('Eliminar tarea'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Eliminar Planificar la semana?'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(appRouter.state.uri.path, '/task/2');
+    expect(find.text('Planificar la semana'), findsOneWidget);
+
+    await tester.tap(find.text('Eliminar tarea'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar').last);
+    await tester.pumpAndSettle();
+
+    expect(appRouter.state.uri.path, '/');
+    expect(find.text('Planificar la semana'), findsNothing);
+  });
+
   testWidgets('saves a valid draft without an optional date', (tester) async {
     await tester.binding.setSurfaceSize(const Size(400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -211,7 +297,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(appRouter.state.uri.path, '/');
-    expect(find.text('Formulario válido: Leer Flutter'), findsOneWidget);
+    expect(find.text('Tarea creada'), findsOneWidget);
+    expect(find.text('Leer Flutter'), findsOneWidget);
   });
 
   testWidgets('shows loading, empty response, and refreshes successfully', (
