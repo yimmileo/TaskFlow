@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:taskflow/app/taskflow_app.dart';
+import 'package:taskflow/core/task_failure.dart';
 import 'package:taskflow/features/tasks/data/local_task_repository.dart';
 import 'package:taskflow/features/tasks/data/task_repository.dart';
 import 'package:taskflow/features/tasks/domain/task.dart';
@@ -12,6 +13,9 @@ import 'package:taskflow/features/tasks/presentation/tasks_view_model.dart';
 class _PendingTaskRepository implements TaskRepository {
   final List<Completer<List<Task>>> requests = [];
   Object? createError;
+  Object? updateError;
+  Completer<Task>? pendingCreate;
+  Completer<void>? pendingUpdate;
 
   @override
   Future<List<Task>> getTasks() {
@@ -30,6 +34,7 @@ class _PendingTaskRepository implements TaskRepository {
     String priority,
   ) async {
     if (createError != null) throw createError!;
+    if (pendingCreate != null) return pendingCreate!.future;
     return Task(
       id: 100,
       title: title,
@@ -41,7 +46,10 @@ class _PendingTaskRepository implements TaskRepository {
   }
 
   @override
-  Future<void> updateTask(Task task) async {}
+  Future<void> updateTask(Task task) async {
+    if (updateError != null) throw updateError!;
+    if (pendingUpdate != null) return pendingUpdate!.future;
+  }
 
   @override
   Future<void> deleteTask(int id) async {}
@@ -224,7 +232,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final repository = _PendingTaskRepository()
-      ..createError = StateError('server unavailable');
+      ..createError = const TaskFailure('La API respondió con HTTP 503.');
 
     await tester.pumpWidget(createTestApp(repository: repository));
     await tester.pump();
@@ -238,8 +246,55 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No se pudo crear la tarea'), findsOneWidget);
+    expect(find.text('La API respondió con HTTP 503.'), findsOneWidget);
     expect(find.text('Tarea creada'), findsNothing);
+  });
+
+  testWidgets('create action is disabled while the POST request is pending', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _PendingTaskRepository()
+      ..pendingCreate = Completer<Task>();
+
+    await tester.pumpWidget(createTestApp(repository: repository));
+    await tester.pump();
+    repository.requests[0].complete([]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nueva tarea'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nueva tarea');
+    await tester.enterText(find.byType(TextFormField).at(1), 'Descripción');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final createButton = tester.widget<FloatingActionButton>(
+      find.byType(FloatingActionButton),
+    );
+    expect(createButton.onPressed, isNull);
+    expect(find.text('Guardando...'), findsOneWidget);
+
+    repository.pendingCreate!.complete(
+      const Task(
+        id: 100,
+        title: 'Nueva tarea',
+        description: 'Descripción',
+        priority: 'Media',
+        isCompleted: false,
+        userId: 2,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tarea creada'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Nueva tarea'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('edits a title and deletes only after confirmation', (
@@ -277,6 +332,84 @@ void main() {
 
     expect(appRouter.state.uri.path, '/');
     expect(find.text('Planificar la semana'), findsNothing);
+  });
+
+  testWidgets('edit save is disabled while the PATCH request is pending', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _PendingTaskRepository()
+      ..pendingUpdate = Completer<void>();
+
+    await tester.pumpWidget(createTestApp(repository: repository));
+    await tester.pump();
+    repository.requests[0].complete([
+      const Task(
+        id: 2,
+        title: 'Task before update',
+        description: 'Details',
+        priority: 'Media',
+        isCompleted: false,
+        userId: 2,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Task before update'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar título'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Task after update');
+    await tester.tap(find.text('Guardar'));
+    await tester.pump();
+
+    expect(repository.pendingUpdate!.isCompleted, isFalse);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Cancelar'))
+          .onPressed,
+      isNull,
+    );
+
+    repository.pendingUpdate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Task after update'), findsOneWidget);
+    expect(find.text('Tarea actualizada'), findsOneWidget);
+  });
+
+  testWidgets('a failed edit keeps the old title and shows the API failure', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _PendingTaskRepository()
+      ..updateError = const TaskFailure('El servidor tardó demasiado.');
+
+    await tester.pumpWidget(createTestApp(repository: repository));
+    await tester.pump();
+    repository.requests[0].complete([
+      const Task(
+        id: 2,
+        title: 'Task before update',
+        description: 'Details',
+        priority: 'Media',
+        isCompleted: false,
+        userId: 2,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Task before update'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Editar título'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Changed title');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('El servidor tardó demasiado.'), findsOneWidget);
+    expect(find.text('Tarea actualizada'), findsNothing);
+    expect(find.text('Task before update'), findsOneWidget);
   });
 
   testWidgets('saves a valid draft without an optional date', (tester) async {
@@ -352,10 +485,12 @@ void main() {
 
     await tester.pumpWidget(createTestApp(repository: repository));
     await tester.pump();
-    repository.requests[0].completeError(StateError('network unavailable'));
+    repository.requests[0].completeError(
+      const TaskFailure('Revisa tu conexión a internet.'),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('No se pudieron cargar las tareas.'), findsOneWidget);
+    expect(find.text('Revisa tu conexión a internet.'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
     expect(find.text('Actualizar'), findsNothing);
 
@@ -378,7 +513,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tarea recuperada'), findsOneWidget);
-    expect(find.text('No se pudieron cargar las tareas.'), findsNothing);
+    expect(find.text('Revisa tu conexión a internet.'), findsNothing);
   });
 
   testWidgets('the toolbar refresh button requests updated tasks', (

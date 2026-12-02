@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:taskflow/core/task_failure.dart';
 import 'package:taskflow/features/tasks/data/remote_task_repository.dart';
 import 'package:taskflow/features/tasks/data/task_api_service.dart';
 import 'package:taskflow/features/tasks/domain/task.dart';
@@ -10,10 +12,14 @@ class _FakeTaskApiService extends TaskApiService {
   final List<Task> updatedTasks = [];
   final List<int> deletedIds = [];
   int createCalls = 0;
+  Object? getError;
   Object? writeError;
 
   @override
-  Future<List<Task>> getTasks() async => List.unmodifiable(tasks);
+  Future<List<Task>> getTasks() async {
+    if (getError != null) throw getError!;
+    return List.unmodifiable(tasks);
+  }
 
   @override
   Future<Task> createTask(String title) async {
@@ -111,5 +117,71 @@ void main() {
     await expectLater(repository.deleteTask(task.id), throwsStateError);
 
     expect(await repository.getTasks(), [task]);
+  });
+
+  test('remote repository translates connection, timeout, HTTP, and format errors', () async {
+    final service = _FakeTaskApiService();
+    final repository = RemoteTaskRepository(service);
+
+    service.getError = DioException(
+      requestOptions: RequestOptions(path: '/todos'),
+      type: DioExceptionType.connectionError,
+    );
+    await expectLater(
+      repository.getTasks(),
+      throwsA(
+        isA<TaskFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'Revisa tu conexión a internet.',
+        ),
+      ),
+    );
+
+    service.getError = DioException(
+      requestOptions: RequestOptions(path: '/todos'),
+      type: DioExceptionType.receiveTimeout,
+    );
+    await expectLater(
+      repository.getTasks(),
+      throwsA(
+        isA<TaskFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'El servidor tardó demasiado.',
+        ),
+      ),
+    );
+
+    service.getError = DioException(
+      requestOptions: RequestOptions(path: '/todos'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/todos'),
+        statusCode: 503,
+      ),
+      type: DioExceptionType.badResponse,
+    );
+    await expectLater(
+      repository.getTasks(),
+      throwsA(
+        isA<TaskFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'La API respondió con HTTP 503.',
+        ),
+      ),
+    );
+
+    service.getError = const FormatException('invalid response');
+    await expectLater(
+      repository.getTasks(),
+      throwsA(
+        isA<TaskFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'La API devolvió datos inesperados.',
+        ),
+      ),
+    );
   });
 }

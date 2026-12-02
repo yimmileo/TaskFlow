@@ -139,3 +139,16 @@ Los mensajes de éxito aparecen únicamente cuando la operación HTTP termina
 bien; los errores muestran un aviso y no alteran la lista. JSONPlaceholder
 simula las escrituras: la tarea creada, editada o eliminada no cambia en el
 servidor y puede reaparecer al actualizar o reiniciar la app.
+
+### Errores de red y recuperación
+
+`RemoteTaskRepository` traduce fallos Dio a mensajes de dominio: sin conexión,
+timeout, respuesta HTTP con su código o JSON inesperado. El ViewModel presenta
+el mensaje comprensible y mantiene la lista en un estado recuperable; **Reintentar**
+vuelve a consultar la lista. Las excepciones técnicas se registran en la
+consola, no se muestran al usuario.
+
+Mientras se crea, edita o elimina una tarea, `isSaving` bloquea nuevas
+operaciones y deshabilita los controles correspondientes. Una operación de
+escritura no se reintenta automáticamente para evitar duplicar acciones; solo
+se muestra éxito después de una respuesta correcta.
