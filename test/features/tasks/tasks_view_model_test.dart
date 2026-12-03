@@ -87,6 +87,56 @@ void main() {
   });
 
   test(
+    'search and pending filters derive results without reloading tasks',
+    () async {
+      final repository = FakeTaskRepository([
+        const Task(
+          id: 1,
+          title: 'Review Flutter',
+          description: '',
+          priority: 'Media',
+          isCompleted: true,
+          userId: 1,
+        ),
+        const Task(
+          id: 2,
+          title: 'Plan the week',
+          description: '',
+          priority: 'Baja',
+          isCompleted: false,
+          userId: 1,
+        ),
+        const Task(
+          id: 3,
+          title: 'Review notes',
+          description: '',
+          priority: 'Alta',
+          isCompleted: false,
+          userId: 1,
+        ),
+      ]);
+      final viewModel = TasksViewModel(repository);
+      await viewModel.loadTasks();
+
+      viewModel.setQuery(' fLuTtEr ');
+      expect(viewModel.visibleTasks.map((task) => task.id), [1]);
+
+      viewModel.setOnlyPending(true);
+      expect(viewModel.visibleTasks, isEmpty);
+
+      viewModel.setQuery('REVIEW');
+      expect(viewModel.visibleTasks.map((task) => task.id), [3]);
+
+      viewModel.clearFilters();
+      expect(viewModel.visibleTasks, hasLength(3));
+      expect(viewModel.tasks, hasLength(3));
+      expect(repository.getTasksCalls, 1);
+      expect(viewModel.query, isEmpty);
+      expect(viewModel.onlyPending, isFalse);
+    },
+  );
+
+  test(
     'create, update, and delete mutate the view model after repository success',
     () async {
       const initialTask = Task(

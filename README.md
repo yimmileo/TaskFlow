@@ -165,3 +165,13 @@ La pantalla **Configuración** guarda el nombre mostrado con
 guardado, muestra **Estudiante**. Es una preferencia local que persiste al
 cerrar y volver a abrir la aplicación; no representa una sesión autenticada y
 TaskFlow no guarda tokens ni credenciales.
+
+### Búsqueda, filtros y accesibilidad
+
+La lista permite buscar por título sin distinguir mayúsculas y filtrar tareas
+completadas con **Solo pendientes**. Los resultados se derivan de la lista
+cargada y no modifican el Repository ni vuelven a consultar la API. **Limpiar
+filtros** restaura todas las tareas disponibles; si no hay coincidencias, se
+muestra un mensaje diferente del estado de lista vacía. Los controles tienen
+etiquetas visibles o tooltips y los iconos de estado anuncian si la tarea está
+pendiente o completada.

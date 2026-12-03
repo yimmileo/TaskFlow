@@ -94,6 +94,45 @@ void main() {
     expect(find.text('Preparar la evidencia del avance'), findsOneWidget);
   });
 
+  testWidgets('search, pending filter, and clear update visible tasks', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(createTestApp());
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsNWidgets(5));
+
+    await tester.enterText(find.byType(TextField), 'tAsKfLoW');
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsOneWidget);
+    expect(find.text('Definir las funciones de TaskFlow'), findsOneWidget);
+
+    await tester.tap(find.text('Solo pendientes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsNothing);
+    expect(find.text('No hay resultados para estos filtros.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'dIsEñAr');
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsOneWidget);
+    expect(find.text('Diseñar la pantalla de tareas'), findsOneWidget);
+
+    await tester.tap(find.text('Limpiar filtros'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Card), findsNWidgets(5));
+    expect(find.text('No hay resultados para estos filtros.'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+  });
+
   testWidgets('completion updates detail and list through shared view model', (
     tester,
   ) async {
