@@ -119,69 +119,72 @@ void main() {
     expect(await repository.getTasks(), [task]);
   });
 
-  test('remote repository translates connection, timeout, HTTP, and format errors', () async {
-    final service = _FakeTaskApiService();
-    final repository = RemoteTaskRepository(service);
+  test(
+    'remote repository translates connection, timeout, HTTP, and format errors',
+    () async {
+      final service = _FakeTaskApiService();
+      final repository = RemoteTaskRepository(service);
 
-    service.getError = DioException(
-      requestOptions: RequestOptions(path: '/todos'),
-      type: DioExceptionType.connectionError,
-    );
-    await expectLater(
-      repository.getTasks(),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.message,
-          'message',
-          'Revisa tu conexión a internet.',
-        ),
-      ),
-    );
-
-    service.getError = DioException(
-      requestOptions: RequestOptions(path: '/todos'),
-      type: DioExceptionType.receiveTimeout,
-    );
-    await expectLater(
-      repository.getTasks(),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.message,
-          'message',
-          'El servidor tardó demasiado.',
-        ),
-      ),
-    );
-
-    service.getError = DioException(
-      requestOptions: RequestOptions(path: '/todos'),
-      response: Response(
+      service.getError = DioException(
         requestOptions: RequestOptions(path: '/todos'),
-        statusCode: 503,
-      ),
-      type: DioExceptionType.badResponse,
-    );
-    await expectLater(
-      repository.getTasks(),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.message,
-          'message',
-          'La API respondió con HTTP 503.',
+        type: DioExceptionType.connectionError,
+      );
+      await expectLater(
+        repository.getTasks(),
+        throwsA(
+          isA<TaskFailure>().having(
+            (failure) => failure.message,
+            'message',
+            'Revisa tu conexión a internet.',
+          ),
         ),
-      ),
-    );
+      );
 
-    service.getError = const FormatException('invalid response');
-    await expectLater(
-      repository.getTasks(),
-      throwsA(
-        isA<TaskFailure>().having(
-          (failure) => failure.message,
-          'message',
-          'La API devolvió datos inesperados.',
+      service.getError = DioException(
+        requestOptions: RequestOptions(path: '/todos'),
+        type: DioExceptionType.receiveTimeout,
+      );
+      await expectLater(
+        repository.getTasks(),
+        throwsA(
+          isA<TaskFailure>().having(
+            (failure) => failure.message,
+            'message',
+            'El servidor tardó demasiado.',
+          ),
         ),
-      ),
-    );
-  });
+      );
+
+      service.getError = DioException(
+        requestOptions: RequestOptions(path: '/todos'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/todos'),
+          statusCode: 503,
+        ),
+        type: DioExceptionType.badResponse,
+      );
+      await expectLater(
+        repository.getTasks(),
+        throwsA(
+          isA<TaskFailure>().having(
+            (failure) => failure.message,
+            'message',
+            'La API respondió con HTTP 503.',
+          ),
+        ),
+      );
+
+      service.getError = const FormatException('invalid response');
+      await expectLater(
+        repository.getTasks(),
+        throwsA(
+          isA<TaskFailure>().having(
+            (failure) => failure.message,
+            'message',
+            'La API devolvió datos inesperados.',
+          ),
+        ),
+      );
+    },
+  );
 }
