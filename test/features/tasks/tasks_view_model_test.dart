@@ -2,85 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow/core/task_failure.dart';
-import 'package:taskflow/features/tasks/data/task_repository.dart';
 import 'package:taskflow/features/tasks/domain/task.dart';
 import 'package:taskflow/features/tasks/presentation/tasks_view_model.dart';
 
-class _FakeTaskRepository implements TaskRepository {
-  _FakeTaskRepository(this.tasks);
-
-  final List<Task> tasks;
-  final List<Task> savedTasks = [];
-  int getTasksCalls = 0;
-  int createCalls = 0;
-  Object? error;
-  Object? writeError;
-  Completer<Task>? pendingCreate;
-
-  @override
-  Future<List<Task>> getTasks() async {
-    getTasksCalls++;
-    if (error case final error?) throw error;
-    return List.unmodifiable(tasks);
-  }
-
-  @override
-  void save(Task task) {
-    savedTasks.add(task);
-  }
-
-  @override
-  Future<Task> createTask(
-    String title,
-    String description,
-    String priority,
-  ) async {
-    if (writeError != null) throw writeError!;
-    createCalls++;
-    if (pendingCreate != null) return pendingCreate!.future;
-    final task = Task(
-      id: tasks.isEmpty ? 1 : tasks.last.id + 1,
-      title: title,
-      description: description,
-      priority: priority,
-      isCompleted: false,
-      userId: 2,
-    );
-    tasks.add(task);
-    return task;
-  }
-
-  @override
-  Future<void> updateTask(Task task) async {
-    if (writeError != null) throw writeError!;
-    final index = tasks.indexWhere((item) => item.id == task.id);
-    if (index >= 0) tasks[index] = task;
-  }
-
-  @override
-  Future<void> deleteTask(int id) async {
-    if (writeError != null) throw writeError!;
-    tasks.removeWhere((task) => task.id == id);
-  }
-}
+import '../../fake_task_repository.dart';
 
 void main() {
-  test('Task.fromJson maps API fields and applies explicit defaults', () {
-    final task = Task.fromJson({
-      'id': 8,
-      'userId': 2,
-      'title': 'Task from API',
-      'completed': true,
-    });
-
-    expect(task.id, 8);
-    expect(task.userId, 2);
-    expect(task.title, 'Task from API');
-    expect(task.isCompleted, isTrue);
-    expect(task.description, 'Sin descripción (API)');
-    expect(task.priority, 'Sin prioridad (API)');
-  });
-
   test('loading and toggling uses the cached task list', () async {
     const task = Task(
       id: 8,
@@ -90,7 +17,7 @@ void main() {
       isCompleted: false,
       userId: 2,
     );
-    final repository = _FakeTaskRepository([task]);
+    final repository = FakeTaskRepository([task]);
     final viewModel = TasksViewModel(repository);
 
     final loading = viewModel.loadTasks();
@@ -113,7 +40,7 @@ void main() {
   });
 
   test('loading failure exposes an error state and clears loading', () async {
-    final repository = _FakeTaskRepository([]);
+    final repository = FakeTaskRepository([]);
     repository.error = StateError('network unavailable');
     final viewModel = TasksViewModel(repository);
 
@@ -134,7 +61,7 @@ void main() {
       isCompleted: false,
       userId: 2,
     );
-    final repository = _FakeTaskRepository([]);
+    final repository = FakeTaskRepository([]);
     repository.error = const TaskFailure('Revisa tu conexión a internet.');
     final viewModel = TasksViewModel(repository);
 
@@ -150,7 +77,7 @@ void main() {
   });
 
   test('a successful empty response is distinct from an error', () async {
-    final viewModel = TasksViewModel(_FakeTaskRepository([]));
+    final viewModel = TasksViewModel(FakeTaskRepository([]));
 
     await viewModel.loadTasks();
 
@@ -170,7 +97,7 @@ void main() {
         isCompleted: false,
         userId: 2,
       );
-      final repository = _FakeTaskRepository([initialTask]);
+      final repository = FakeTaskRepository([initialTask]);
       final viewModel = TasksViewModel(repository);
       await viewModel.loadTasks();
 
@@ -198,7 +125,7 @@ void main() {
       isCompleted: false,
       userId: 2,
     );
-    final repository = _FakeTaskRepository([task]);
+    final repository = FakeTaskRepository([task]);
     final viewModel = TasksViewModel(repository);
     await viewModel.loadTasks();
     repository.writeError = StateError('server unavailable');
@@ -221,7 +148,7 @@ void main() {
   test(
     'saving state blocks duplicate creates and resets after completion',
     () async {
-      final repository = _FakeTaskRepository([]);
+      final repository = FakeTaskRepository([]);
       final viewModel = TasksViewModel(repository);
       final created = Task(
         id: 1,

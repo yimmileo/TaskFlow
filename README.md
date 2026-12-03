@@ -19,6 +19,11 @@ flutter analyze
 flutter test
 ```
 
+Las pruebas usan repositorios falsos en memoria, así que `flutter test` no
+consulta JSONPlaceholder. Cubren la conversión del JSON de tareas, estados
+vacíos y de error del ViewModel, validación del formulario y estados vacíos,
+fallidos y recuperables de la lista.
+
 ## Alcance de TaskFlow
 
 **Problema:** las actividades académicas están dispersas y una persona necesita
