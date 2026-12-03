@@ -157,3 +157,11 @@ Mientras se crea, edita o elimina una tarea, `isSaving` bloquea nuevas
 operaciones y deshabilita los controles correspondientes. Una operación de
 escritura no se reintenta automáticamente para evitar duplicar acciones; solo
 se muestra éxito después de una respuesta correcta.
+
+### Preferencias locales
+
+La pantalla **Configuración** guarda el nombre mostrado con
+`SharedPreferencesAsync` bajo la clave `user_name`. Si aún no hay un nombre
+guardado, muestra **Estudiante**. Es una preferencia local que persiste al
+cerrar y volver a abrir la aplicación; no representa una sesión autenticada y
+TaskFlow no guarda tokens ni credenciales.

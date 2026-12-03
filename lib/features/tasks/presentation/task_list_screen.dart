@@ -24,6 +24,11 @@ class TaskListScreen extends StatelessWidget {
                 : () => context.read<TasksViewModel>().loadTasks(),
             icon: const Icon(Icons.refresh),
           ),
+          IconButton(
+            tooltip: 'Configuración',
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(Icons.settings),
+          ),
         ],
       ),
       body: _buildBody(context, viewModel),
@@ -31,34 +36,32 @@ class TaskListScreen extends StatelessWidget {
         onPressed: viewModel.isSaving
             ? null
             : () async {
-          final draft = await context.push<TaskDraft>('/new');
-          if (!context.mounted || draft == null) return;
-          try {
-            await context.read<TasksViewModel>().createTask(
-              draft.title,
-              draft.description,
-              draft.priority,
-            );
-            if (context.mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(
-                    const SnackBar(content: Text('Tarea creada')),
+                final draft = await context.push<TaskDraft>('/new');
+                if (!context.mounted || draft == null) return;
+                try {
+                  await context.read<TasksViewModel>().createTask(
+                    draft.title,
+                    draft.description,
+                    draft.priority,
                   );
-            }
-          } catch (error) {
-            final message = error is TaskFailure
-                ? error.message
-                : 'No se pudo crear la tarea.';
-            if (error is! TaskFailure) {
-              debugPrint('Error inesperado al crear tarea: $error');
-            }
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(message)),
-              );
-            }
-          }
-        },
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Tarea creada')),
+                    );
+                  }
+                } catch (error) {
+                  final message = error is TaskFailure
+                      ? error.message
+                      : 'No se pudo crear la tarea.';
+                  if (error is! TaskFailure) {
+                    debugPrint('Error inesperado al crear tarea: $error');
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(message)));
+                  }
+                }
+              },
         icon: const Icon(Icons.add),
         label: Text(viewModel.isSaving ? 'Guardando...' : 'Nueva tarea'),
       ),
